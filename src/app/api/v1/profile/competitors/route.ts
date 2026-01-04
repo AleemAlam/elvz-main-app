@@ -14,7 +14,7 @@ type FindCompetitorsRequest = {
 
 /**
  * POST /api/v1/profile/competitors
- * Finds competitors using AI
+ * Finds competitors using AI with detailed analysis
  */
 export async function POST(request: NextRequest) {
   try {
@@ -46,16 +46,26 @@ export async function POST(request: NextRequest) {
       body.companyName
     )
 
-    // Return analysis or empty response
+    // Return analysis or empty response with new schema structure
     const response: CompetitorAnalysisData = analysis || {
       competitors: [],
       marketOverview: 'Unable to analyze competitors at this time.',
-      marketConcentration: 'unknown',
+      marketSize: 'unknown',
+      marketConcentration: 'fragmented',
       competitionType: 'unknown',
-      opportunities: '',
-      threats: '',
+      entryBarriers: 'unknown',
+      industryTrends: 'unknown',
+      swotAnalysis: {
+        strengths: '',
+        weaknesses: '',
+        opportunities: '',
+        threats: '',
+      },
       positioning: '',
+      differentiationOpportunities: '',
+      competitiveAdvantages: '',
       competitorResponses: '',
+      strategicRecommendations: '',
     }
 
     return NextResponse.json(response)

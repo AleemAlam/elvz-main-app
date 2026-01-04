@@ -5,6 +5,7 @@ import { elvz } from '@/lib/elvz-data'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { SoshieClient } from './components/SoshieClient'
 
 type ElfPageProps = {
   params: Promise<{ slug: string }>
@@ -43,6 +44,9 @@ export default async function ElfPage({ params }: ElfPageProps) {
     notFound()
   }
 
+  // Check if this is the Soshie (Social Media Manager) page
+  const isSoshie = slug === 'soshie'
+
   return (
     <div className="space-y-8">
       {/* Back Button */}
@@ -79,9 +83,15 @@ export default async function ElfPage({ params }: ElfPageProps) {
         </Avatar>
 
         <div className="flex-1 space-y-4">
-          <div>
-            <h1 className="text-4xl font-bold text-white">{elf.name}</h1>
-            <p className="mt-1 text-lg font-medium text-blue-400">{elf.role}</p>
+          <div className="flex items-start justify-between">
+            <div>
+              <h1 className="text-4xl font-bold text-white">{elf.name}</h1>
+              <p className="mt-1 text-lg font-medium text-blue-400">
+                {elf.role}
+              </p>
+            </div>
+            {/* Settings button for Soshie (Social Media Manager) */}
+            {isSoshie && <SoshieClient />}
           </div>
 
           <p className="text-zinc-400">{elf.description}</p>

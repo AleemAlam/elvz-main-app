@@ -1,15 +1,5 @@
-import {
-  collection,
-  doc,
-  addDoc,
-  getDoc,
-  getDocs,
-  query,
-  where,
-  serverTimestamp,
-  Timestamp,
-} from 'firebase/firestore'
-import { db } from '@/lib/firebase'
+import { getAdminDb } from '@/lib/firebase-admin'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import type { CompetitorAnalysisData } from '@/types'
 
 // ============================================================================
@@ -18,7 +8,8 @@ import type { CompetitorAnalysisData } from '@/types'
 
 export type CompetitiveAnalysis = {
   id: string
-  companyId: string
+  company_id: string
+  user_id: string
   marketOverview: string
   marketConcentration: string
   competitionType: string
@@ -26,12 +17,13 @@ export type CompetitiveAnalysis = {
   threats: string
   positioning: string
   competitorResponses: string
-  createdAt: Timestamp
-  updatedAt: Timestamp
+  created_at: Timestamp
+  updated_at: Timestamp
 }
 
 export type CreateCompetitiveAnalysisInput = {
-  companyId: string
+  company_id: string
+  user_id: string
   marketOverview: string
   marketConcentration: string
   competitionType: string
@@ -45,33 +37,41 @@ export type CreateCompetitiveAnalysisInput = {
 // Competitive Analysis Service
 // ============================================================================
 
-const COLLECTION = 'competitive_analysis'
+const COLLECTION = 'competitive_analyses'
 
 /**
  * Create competitive analysis from agent data
  */
 export async function createCompetitiveAnalysis(
   companyId: string,
+  userId: string,
   data: CompetitorAnalysisData
 ): Promise<CompetitiveAnalysis> {
+  const db = getAdminDb()
+
+  // Map agent data to our schema
   const input: CreateCompetitiveAnalysisInput = {
-    companyId,
-    marketOverview: data.marketOverview,
-    marketConcentration: data.marketConcentration,
-    competitionType: data.competitionType,
-    opportunities: data.opportunities,
-    threats: data.threats,
-    positioning: data.positioning,
-    competitorResponses: data.competitorResponses,
+    company_id: companyId,
+    user_id: userId,
+    marketOverview: data.marketOverview || '',
+    marketConcentration: data.marketConcentration || '',
+    competitionType: data.competitionType || '',
+    opportunities:
+      data.swotAnalysis?.opportunities ||
+      data.differentiationOpportunities ||
+      '',
+    threats: data.swotAnalysis?.threats || data.entryBarriers || '',
+    positioning: data.positioning || '',
+    competitorResponses: data.competitorResponses || '',
   }
 
-  const docRef = await addDoc(collection(db, COLLECTION), {
+  const docRef = await db.collection(COLLECTION).add({
     ...input,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   })
 
-  const snapshot = await getDoc(docRef)
+  const snapshot = await docRef.get()
   return { id: docRef.id, ...snapshot.data() } as CompetitiveAnalysis
 }
 
@@ -81,10 +81,10 @@ export async function createCompetitiveAnalysis(
 export async function getCompetitiveAnalysisById(
   id: string
 ): Promise<CompetitiveAnalysis | null> {
-  const docRef = doc(db, COLLECTION, id)
-  const snapshot = await getDoc(docRef)
+  const db = getAdminDb()
+  const snapshot = await db.collection(COLLECTION).doc(id).get()
 
-  if (!snapshot.exists()) {
+  if (!snapshot.exists) {
     return null
   }
 
@@ -97,11 +97,12 @@ export async function getCompetitiveAnalysisById(
 export async function getCompetitiveAnalysisByCompanyId(
   companyId: string
 ): Promise<CompetitiveAnalysis | null> {
-  const q = query(
-    collection(db, COLLECTION),
-    where('companyId', '==', companyId)
-  )
-  const snapshot = await getDocs(q)
+  const db = getAdminDb()
+  const snapshot = await db
+    .collection(COLLECTION)
+    .where('company_id', '==', companyId)
+    .limit(1)
+    .get()
 
   if (snapshot.empty) {
     return null
@@ -109,4 +110,21 @@ export async function getCompetitiveAnalysisByCompanyId(
 
   const doc = snapshot.docs[0]
   return { id: doc.id, ...doc.data() } as CompetitiveAnalysis
+}
+
+/**
+ * Update competitive analysis
+ */
+export async function updateCompetitiveAnalysis(
+  id: string,
+  data: Partial<Omit<CreateCompetitiveAnalysisInput, 'company_id' | 'user_id'>>
+): Promise<void> {
+  const db = getAdminDb()
+  await db
+    .collection(COLLECTION)
+    .doc(id)
+    .update({
+      ...data,
+      updated_at: FieldValue.serverTimestamp(),
+    })
 }

@@ -1,7 +1,6 @@
 import { cookies } from 'next/headers'
 import type { AuthUser } from '@/lib/auth-atoms'
-
-const AUTH_COOKIE_NAME = 'elvz_auth_user'
+import { AUTH_COOKIE_NAME } from './constant'
 
 /**
  * Get user from cookie on the server side

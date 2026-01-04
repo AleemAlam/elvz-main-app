@@ -25,7 +25,7 @@ type StepCompetitorAnalysisProps = {
 
 /**
  * Step 4: Competitor Analysis
- * Find and manage competitors
+ * Find and manage competitors with detailed analysis
  */
 export function StepCompetitorAnalysis({
   competitors,
@@ -39,6 +39,9 @@ export function StepCompetitorAnalysis({
   finishError,
 }: StepCompetitorAnalysisProps) {
   const [showAddForm, setShowAddForm] = useState(false)
+  const [expandedCompetitor, setExpandedCompetitor] = useState<string | null>(
+    null
+  )
   const [newCompetitor, setNewCompetitor] = useState({
     name: '',
     websiteUrl: '',
@@ -62,13 +65,47 @@ export function StepCompetitorAnalysis({
     onCompetitorsChange(competitors.filter((c) => c.id !== id))
   }
 
+  const toggleExpand = (id: string) => {
+    setExpandedCompetitor(expandedCompetitor === id ? null : id)
+  }
+
+  const getThreatColor = (level?: string) => {
+    switch (level) {
+      case 'high':
+        return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+      case 'medium':
+        return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
+      case 'low':
+        return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+      default:
+        return 'bg-muted text-muted-foreground'
+    }
+  }
+
+  const getPositionColor = (position?: string) => {
+    switch (position) {
+      case 'leader':
+        return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
+      case 'challenger':
+        return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+      case 'niche':
+        return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
+      case 'emerging':
+        return 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400'
+      default:
+        return 'bg-muted text-muted-foreground'
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Competitor Analysis</CardTitle>
-        <CardDescription>Discover and analyze your competitors</CardDescription>
+        <CardDescription>
+          Discover and analyze your competitors using AI
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-6">
         {/* Find Competitors Button */}
         <Button
           onClick={onFindCompetitors}
@@ -79,7 +116,7 @@ export function StepCompetitorAnalysis({
           {isFinding ? (
             <>
               <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              Finding Competitors...
+              Analyzing Market (this may take 30-60s)...
             </>
           ) : (
             <>
@@ -101,68 +138,277 @@ export function StepCompetitorAnalysis({
           )}
         </Button>
 
-        {/* Market Overview */}
+        {/* Market Analysis Section */}
         {competitorAnalysis && (
-          <div className="rounded-lg bg-muted/50 p-4">
-            <h4 className="mb-2 text-sm font-medium">Market Overview</h4>
-            <p className="text-sm text-muted-foreground">
-              {competitorAnalysis.marketOverview}
-            </p>
+          <div className="space-y-4">
+            {/* Market Overview */}
+            <div className="rounded-lg bg-gradient-to-r from-primary/10 to-primary/5 p-4">
+              <h4 className="mb-2 font-semibold">📊 Market Overview</h4>
+              <p className="text-sm text-muted-foreground">
+                {competitorAnalysis.marketOverview}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {competitorAnalysis.marketSize &&
+                  competitorAnalysis.marketSize !== 'unknown' && (
+                    <span className="rounded-full bg-background px-3 py-1 text-xs">
+                      📈 {competitorAnalysis.marketSize}
+                    </span>
+                  )}
+                <span className="rounded-full bg-background px-3 py-1 text-xs capitalize">
+                  🏢 {competitorAnalysis.marketConcentration}
+                </span>
+              </div>
+            </div>
+
+            {/* SWOT Analysis */}
+            {competitorAnalysis.swotAnalysis && (
+              <div className="rounded-lg border border-border p-4">
+                <h4 className="mb-3 font-semibold">🎯 SWOT Analysis</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded bg-green-50 p-2 dark:bg-green-900/20">
+                    <div className="text-xs font-medium text-green-700 dark:text-green-400">
+                      Strengths
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {competitorAnalysis.swotAnalysis.strengths ||
+                        'Not identified'}
+                    </p>
+                  </div>
+                  <div className="rounded bg-red-50 p-2 dark:bg-red-900/20">
+                    <div className="text-xs font-medium text-red-700 dark:text-red-400">
+                      Weaknesses
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {competitorAnalysis.swotAnalysis.weaknesses ||
+                        'Not identified'}
+                    </p>
+                  </div>
+                  <div className="rounded bg-blue-50 p-2 dark:bg-blue-900/20">
+                    <div className="text-xs font-medium text-blue-700 dark:text-blue-400">
+                      Opportunities
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {competitorAnalysis.swotAnalysis.opportunities ||
+                        'Not identified'}
+                    </p>
+                  </div>
+                  <div className="rounded bg-orange-50 p-2 dark:bg-orange-900/20">
+                    <div className="text-xs font-medium text-orange-700 dark:text-orange-400">
+                      Threats
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {competitorAnalysis.swotAnalysis.threats ||
+                        'Not identified'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Strategic Recommendations */}
+            {competitorAnalysis.strategicRecommendations && (
+              <div className="rounded-lg border border-border p-4">
+                <h4 className="mb-2 font-semibold">
+                  💡 Strategic Recommendations
+                </h4>
+                <p className="text-sm text-muted-foreground">
+                  {competitorAnalysis.strategicRecommendations}
+                </p>
+              </div>
+            )}
           </div>
         )}
 
         {/* Competitors List */}
         {competitors.length > 0 && (
           <div className="space-y-3">
-            <h4 className="text-sm font-medium">
-              Competitors ({competitors.length})
+            <h4 className="flex items-center gap-2 font-semibold">
+              <span>🏆 Competitors</span>
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs">
+                {competitors.length}
+              </span>
             </h4>
             {competitors.map((competitor) => (
               <div
                 key={competitor.id}
-                className="rounded-lg border border-border p-4"
+                className="rounded-lg border border-border overflow-hidden transition-all"
               >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h5 className="font-medium">{competitor.name}</h5>
-                    <a
-                      href={competitor.websiteUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-blue-500 hover:underline"
-                    >
-                      {competitor.websiteUrl}
-                    </a>
-                    {competitor.description && (
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {competitor.description}
-                      </p>
-                    )}
-                    {competitor.threatLevel && (
-                      <span
-                        className={`mt-2 inline-block rounded px-2 py-0.5 text-xs font-medium ${
-                          competitor.threatLevel === 'high'
-                            ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                            : competitor.threatLevel === 'medium'
-                              ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
-                              : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                        }`}
-                      >
-                        {competitor.threatLevel} threat
-                      </span>
-                    )}
+                {/* Header - Always Visible */}
+                <div
+                  className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50"
+                  onClick={() => toggleExpand(competitor.id)}
+                >
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <h5 className="font-medium">{competitor.name}</h5>
+                      {competitor.marketPosition && (
+                        <span
+                          className={`rounded px-2 py-0.5 text-xs font-medium capitalize ${getPositionColor(competitor.marketPosition)}`}
+                        >
+                          {competitor.marketPosition}
+                        </span>
+                      )}
+                      {competitor.threatLevel && (
+                        <span
+                          className={`rounded px-2 py-0.5 text-xs font-medium ${getThreatColor(competitor.threatLevel)}`}
+                        >
+                          {competitor.threatLevel} threat
+                        </span>
+                      )}
+                    </div>
+                    {competitor.websiteUrl &&
+                      competitor.websiteUrl !== 'unknown' && (
+                        <a
+                          href={competitor.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm text-blue-500 hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {competitor.websiteUrl}
+                        </a>
+                      )}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => removeCompetitor(competitor.id)}
-                    className="text-destructive hover:text-destructive"
-                  >
-                    Remove
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <svg
+                      className={`h-5 w-5 transition-transform ${expandedCompetitor === competitor.id ? 'rotate-180' : ''}`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </div>
                 </div>
+
+                {/* Expanded Details */}
+                {expandedCompetitor === competitor.id && (
+                  <div className="border-t border-border p-4 space-y-4 bg-muted/20">
+                    {/* Description */}
+                    {competitor.description && (
+                      <div>
+                        <div className="text-xs font-medium text-muted-foreground mb-1">
+                          Description
+                        </div>
+                        <p className="text-sm">{competitor.description}</p>
+                      </div>
+                    )}
+
+                    {/* Products & Features */}
+                    <div className="grid grid-cols-2 gap-4">
+                      {competitor.coreProducts && (
+                        <div>
+                          <div className="text-xs font-medium text-muted-foreground mb-1">
+                            Core Products
+                          </div>
+                          <p className="text-sm">{competitor.coreProducts}</p>
+                        </div>
+                      )}
+                      {competitor.keyFeatures && (
+                        <div>
+                          <div className="text-xs font-medium text-muted-foreground mb-1">
+                            Key Features
+                          </div>
+                          <p className="text-sm">{competitor.keyFeatures}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Strengths & Weaknesses */}
+                    <div className="grid grid-cols-2 gap-4">
+                      {competitor.strengths && (
+                        <div>
+                          <div className="text-xs font-medium text-green-600 dark:text-green-400 mb-1">
+                            ✓ Strengths
+                          </div>
+                          <p className="text-sm">{competitor.strengths}</p>
+                        </div>
+                      )}
+                      {competitor.weaknesses && (
+                        <div>
+                          <div className="text-xs font-medium text-red-600 dark:text-red-400 mb-1">
+                            ✗ Weaknesses
+                          </div>
+                          <p className="text-sm">{competitor.weaknesses}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Pricing & Target */}
+                    <div className="grid grid-cols-2 gap-4">
+                      {competitor.pricingStrategy && (
+                        <div>
+                          <div className="text-xs font-medium text-muted-foreground mb-1">
+                            Pricing
+                          </div>
+                          <p className="text-sm capitalize">
+                            {competitor.pricingStrategy}
+                            {competitor.pricingDetails &&
+                              competitor.pricingDetails !== 'unknown' && (
+                                <span className="text-muted-foreground">
+                                  {' '}
+                                  • {competitor.pricingDetails}
+                                </span>
+                              )}
+                          </p>
+                        </div>
+                      )}
+                      {competitor.targetCustomer &&
+                        competitor.targetCustomer !== 'unknown' && (
+                          <div>
+                            <div className="text-xs font-medium text-muted-foreground mb-1">
+                              Target Customer
+                            </div>
+                            <p className="text-sm">
+                              {competitor.targetCustomer}
+                            </p>
+                          </div>
+                        )}
+                    </div>
+
+                    {/* Threat Reasoning */}
+                    {competitor.threatReasoning && (
+                      <div>
+                        <div className="text-xs font-medium text-muted-foreground mb-1">
+                          Threat Analysis
+                        </div>
+                        <p className="text-sm">{competitor.threatReasoning}</p>
+                      </div>
+                    )}
+
+                    {/* Actions */}
+                    <div className="pt-2 border-t border-border">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          removeCompetitor(competitor.id)
+                        }}
+                        className="text-destructive hover:text-destructive"
+                      >
+                        Remove Competitor
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
+          </div>
+        )}
+
+        {/* No Competitors Found */}
+        {competitorAnalysis && competitors.length === 0 && (
+          <div className="rounded-lg border border-dashed border-border p-6 text-center">
+            <p className="text-muted-foreground">
+              No verified competitors found. Try adding competitors manually or
+              refine your company description.
+            </p>
           </div>
         )}
 
@@ -232,7 +478,7 @@ export function StepCompetitorAnalysis({
         )}
 
         {/* Navigation */}
-        <div className="flex gap-3">
+        <div className="flex gap-3 pt-4 border-t border-border">
           <Button variant="outline" onClick={onBack}>
             Back
           </Button>
@@ -243,7 +489,7 @@ export function StepCompetitorAnalysis({
                 Saving Profile...
               </>
             ) : (
-              'Finish'
+              'Finish & Save Profile'
             )}
           </Button>
         </div>

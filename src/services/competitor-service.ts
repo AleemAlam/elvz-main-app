@@ -1,18 +1,5 @@
-import {
-  collection,
-  doc,
-  addDoc,
-  getDoc,
-  getDocs,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  serverTimestamp,
-  Timestamp,
-  writeBatch,
-} from 'firebase/firestore'
-import { db } from '@/lib/firebase'
+import { getAdminDb } from '@/lib/firebase-admin'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 
 // ============================================================================
 // Types
@@ -20,29 +7,51 @@ import { db } from '@/lib/firebase'
 
 export type Competitor = {
   id: string
-  companyId: string
+  company_id: string
+  user_id: string
   name: string
   websiteUrl: string
   description?: string
   strengths?: string
   weaknesses?: string
+  uniqueSellingPoints?: string
   pricingStrategy?: string
+  pricingDetails?: string
+  targetCustomer?: string
   marketPosition?: string
+  estimatedMarketShare?: string
+  coreProducts?: string
+  keyFeatures?: string
+  technologyStack?: string
   threatLevel?: 'low' | 'medium' | 'high'
-  createdAt: Timestamp
-  updatedAt: Timestamp
+  threatReasoning?: string
+  socialMediaPresence?: string
+  contentStrategy?: string
+  created_at: Timestamp
+  updated_at: Timestamp
 }
 
 export type CreateCompetitorInput = {
-  companyId: string
+  company_id: string
+  user_id: string
   name: string
   websiteUrl: string
   description?: string
   strengths?: string
   weaknesses?: string
+  uniqueSellingPoints?: string
   pricingStrategy?: string
+  pricingDetails?: string
+  targetCustomer?: string
   marketPosition?: string
+  estimatedMarketShare?: string
+  coreProducts?: string
+  keyFeatures?: string
+  technologyStack?: string
   threatLevel?: 'low' | 'medium' | 'high'
+  threatReasoning?: string
+  socialMediaPresence?: string
+  contentStrategy?: string
 }
 
 // ============================================================================
@@ -52,18 +61,29 @@ export type CreateCompetitorInput = {
 const COLLECTION = 'competitors'
 
 /**
+ * Helper to remove undefined values
+ */
+function removeUndefined<T extends Record<string, unknown>>(obj: T): T {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, v]) => v !== undefined)
+  ) as T
+}
+
+/**
  * Create a new competitor
  */
 export async function createCompetitor(
   input: CreateCompetitorInput
 ): Promise<Competitor> {
-  const docRef = await addDoc(collection(db, COLLECTION), {
-    ...input,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+  const db = getAdminDb()
+  const cleanInput = removeUndefined(input)
+  const docRef = await db.collection(COLLECTION).add({
+    ...cleanInput,
+    created_at: FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   })
 
-  const snapshot = await getDoc(docRef)
+  const snapshot = await docRef.get()
   return { id: docRef.id, ...snapshot.data() } as Competitor
 }
 
@@ -72,17 +92,23 @@ export async function createCompetitor(
  */
 export async function createCompetitorsBatch(
   companyId: string,
-  competitors: Omit<CreateCompetitorInput, 'companyId'>[]
+  userId: string,
+  competitors: Omit<CreateCompetitorInput, 'company_id' | 'user_id'>[]
 ): Promise<number> {
-  const batch = writeBatch(db)
+  const db = getAdminDb()
+  const batch = db.batch()
 
   for (const competitor of competitors) {
-    const docRef = doc(collection(db, COLLECTION))
-    batch.set(docRef, {
+    const docRef = db.collection(COLLECTION).doc()
+    const cleanInput = removeUndefined({
       ...competitor,
-      companyId,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      company_id: companyId,
+      user_id: userId,
+    })
+    batch.set(docRef, {
+      ...cleanInput,
+      created_at: FieldValue.serverTimestamp(),
+      updated_at: FieldValue.serverTimestamp(),
     })
   }
 
@@ -96,10 +122,10 @@ export async function createCompetitorsBatch(
 export async function getCompetitorById(
   id: string
 ): Promise<Competitor | null> {
-  const docRef = doc(db, COLLECTION, id)
-  const snapshot = await getDoc(docRef)
+  const db = getAdminDb()
+  const snapshot = await db.collection(COLLECTION).doc(id).get()
 
-  if (!snapshot.exists()) {
+  if (!snapshot.exists) {
     return null
   }
 
@@ -112,11 +138,11 @@ export async function getCompetitorById(
 export async function getCompetitorsByCompanyId(
   companyId: string
 ): Promise<Competitor[]> {
-  const q = query(
-    collection(db, COLLECTION),
-    where('companyId', '==', companyId)
-  )
-  const snapshot = await getDocs(q)
+  const db = getAdminDb()
+  const snapshot = await db
+    .collection(COLLECTION)
+    .where('company_id', '==', companyId)
+    .get()
 
   return snapshot.docs.map(
     (doc) => ({ id: doc.id, ...doc.data() }) as Competitor
@@ -130,17 +156,21 @@ export async function updateCompetitor(
   id: string,
   data: Partial<CreateCompetitorInput>
 ): Promise<void> {
-  const docRef = doc(db, COLLECTION, id)
-  await updateDoc(docRef, {
-    ...data,
-    updatedAt: serverTimestamp(),
-  })
+  const db = getAdminDb()
+  const cleanData = removeUndefined(data)
+  await db
+    .collection(COLLECTION)
+    .doc(id)
+    .update({
+      ...cleanData,
+      updated_at: FieldValue.serverTimestamp(),
+    })
 }
 
 /**
  * Delete competitor
  */
 export async function deleteCompetitor(id: string): Promise<void> {
-  const docRef = doc(db, COLLECTION, id)
-  await deleteDoc(docRef)
+  const db = getAdminDb()
+  await db.collection(COLLECTION).doc(id).delete()
 }

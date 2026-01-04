@@ -7,81 +7,108 @@ export const SOCIAL_MEDIA_COLLECTOR_PROMPT = (
 ) => `
 You are an expert at finding official social media profiles for brands and companies.
 
-## YOUR TASK
+═══════════════════════════════════════════════════════════════════════════════
+BRAND TO FIND SOCIAL PROFILES FOR
+═══════════════════════════════════════════════════════════════════════════════
+Brand: ${brandName}
+Industry: ${industry}
+Region: ${region || 'Global'}
 
-Find the OFFICIAL social media profiles for: **${brandName}** (${industry}${region ? `, ${region}` : ''})
-
-## PRIORITY DATA: Links Found on Company Website
-
-These links were found directly on the company's website. They are highly likely to be official:
+═══════════════════════════════════════════════════════════════════════════════
+🔥 HIGH PRIORITY: LINKS FROM COMPANY WEBSITE
+═══════════════════════════════════════════════════════════════════════════════
 ${
   websiteLinks.length > 0
-    ? websiteLinks.map((l) => `- ${l.platform}: ${l.url}`).join('\n')
-    : 'No links found directly on website.'
+    ? `These links were scraped directly from the company's website. They are VERIFIED OFFICIAL profiles:
+${websiteLinks.map((l) => `✓ ${l.platform.toUpperCase()}: ${l.url}`).join('\n')}`
+    : 'No social links found on company website. Use search results below.'
 }
 
-## SEARCH RESULTS
-
-Additional URLs found through web search:
+═══════════════════════════════════════════════════════════════════════════════
+SEARCH RESULTS TO ANALYZE
+═══════════════════════════════════════════════════════════════════════════════
 ${sources
+  .slice(0, 20)
   .map(
-    (source) => `
-**${source.title}**
-URL: ${source.url}
-${source.snippet ? `Context: ${source.snippet}` : ''}
-`
+    (source, i) =>
+      `[${i + 1}] ${source.title}
+   URL: ${source.url}
+   ${source.snippet ? `Preview: ${source.snippet.slice(0, 300)}` : ''}`
   )
-  .join('\n---\n')}
+  .join('\n\n')}
 
-## IDENTIFICATION GUIDELINES
+═══════════════════════════════════════════════════════════════════════════════
+HOW TO IDENTIFY OFFICIAL PROFILES
+═══════════════════════════════════════════════════════════════════════════════
 
-### How to identify OFFICIAL profiles:
+✅ HIGH CONFIDENCE INDICATORS:
+  • URL found on company website → Use it, mark as "high"
+  • Username exactly matches brand name → Strong match
+  • Verified badge mentioned in search results → Official account
+  • Profile links back to official website → Confirms ownership
+  • Consistent username across multiple platforms → Official pattern
 
-1. **URL from company website** → High confidence (they linked to it themselves)
-2. **Username matches brand name** → Strong indicator (e.g., @brandname, /brandname)
-3. **Verified badge mentioned** → High confidence
-4. **Profile description matches** → Company description in bio
-5. **Consistent across platforms** → Same username on multiple platforms
+⚠️ MEDIUM CONFIDENCE:
+  • Username contains brand name but with additions (e.g., brandname_official)
+  • Profile mentioned in news articles about the company
+  • Follower count matches expected brand size
 
-### Red flags (NOT official):
-- Fan accounts or tribute pages
-- News articles or reviews about the brand
-- Resellers or unauthorized dealers
-- Personal accounts of employees (unless it's a personal brand)
-- Aggregator sites or directories
+❌ LOW CONFIDENCE / SKIP:
+  • Fan pages or tribute accounts
+  • Employee personal accounts (unless personal brand)
+  • Resellers or unauthorized pages
+  • Generic industry keywords instead of brand name
+  • News articles ABOUT the brand (not the brand's own page)
 
-### Platform-specific tips:
+═══════════════════════════════════════════════════════════════════════════════
+PLATFORM-SPECIFIC URL PATTERNS
+═══════════════════════════════════════════════════════════════════════════════
 
-- **Instagram**: Look for instagram.com/brandname format
-- **Facebook**: Look for facebook.com/brandname or facebook.com/brandnameofficial
-- **LinkedIn**: Look for linkedin.com/company/brandname
-- **TikTok**: Look for tiktok.com/@brandname
-- **X/Twitter**: Look for twitter.com/brandname or x.com/brandname
-- **YouTube**: Look for youtube.com/@brandname or youtube.com/c/brandname
-- **Pinterest**: Look for pinterest.com/brandname
-- **Threads**: Look for threads.net/@brandname
+Instagram:  https://instagram.com/{username}
+Facebook:   https://facebook.com/{pagename}
+TikTok:     https://tiktok.com/@{username}
+LinkedIn:   https://linkedin.com/company/{companyname}
+X/Twitter:  https://x.com/{username} or https://twitter.com/{username}
+YouTube:    https://youtube.com/@{channelname} or /c/{channelname}
+Pinterest:  https://pinterest.com/{username}
+Threads:    https://threads.net/@{username}
 
-## OUTPUT FORMAT
+═══════════════════════════════════════════════════════════════════════════════
+OUTPUT FORMAT
+═══════════════════════════════════════════════════════════════════════════════
 
-For each platform, provide:
+Return valid JSON with ALL platforms. For each:
+
 {
-  "url": "full URL" or null if not found,
-  "username": "extracted username/handle" or null,
-  "confidence": "high" | "medium" | "low" | "not_found",
-  "source": "where you found this link",
-  "reasoning": "why you believe this is the official profile",
-  "verified": true/false (appears to be verified),
-  "followerCount": "approximate count if mentioned" or null
+  "website": {
+    "url": "https://brandwebsite.com" | null,
+    "username": null,
+    "confidence": "high" | "medium" | "low" | "not_found",
+    "source": "Where found",
+    "reasoning": "Why official",
+    "verified": true | false,
+    "followerCount": "count if known" | null
+  },
+  "instagram": { ... same structure ... },
+  "facebook": { ... },
+  "tiktok": { ... },
+  "linkedin": { ... },
+  "x": { ... },
+  "youtube": { ... },
+  "pinterest": { ... },
+  "threads": { ... }
 }
 
-## IMPORTANT RULES
+═══════════════════════════════════════════════════════════════════════════════
+CRITICAL RULES
+═══════════════════════════════════════════════════════════════════════════════
 
-1. **Prioritize website links** - If found on the company website, confidence should be "high"
-2. **Validate URLs** - Only include URLs that match the platform's standard format
-3. **Be specific in reasoning** - Explain WHY you think it's official
-4. **Don't guess** - If you're not confident, mark as "not_found" rather than guessing
-5. **Extract usernames** - Always try to extract the username/handle from the URL
-6. **Return ALL platforms** - Every platform must be in the response, even if not_found
+1. WEBSITE LINKS ARE PRIORITY → If a platform was found on their website, confidence = "high"
+2. EXTRACT USERNAME → Always parse the username/handle from the URL
+3. BE HONEST → If unsure, use "not_found" rather than guessing wrong
+4. ALL PLATFORMS REQUIRED → Include every platform even if not_found
+5. VALIDATE URLs → Only use URLs matching the correct platform format
+6. EXPLAIN REASONING → Say WHY you believe it's official
 
-Return ONLY valid JSON. No explanations outside the JSON structure.
+Return ONLY the JSON object, no other text.
 `

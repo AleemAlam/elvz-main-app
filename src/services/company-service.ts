@@ -1,39 +1,35 @@
-import {
-  collection,
-  doc,
-  addDoc,
-  getDoc,
-  getDocs,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  serverTimestamp,
-  Timestamp,
-} from 'firebase/firestore'
-import { db } from '@/lib/firebase'
+import { getAdminDb } from '@/lib/firebase-admin'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 
 // ============================================================================
 // Types
 // ============================================================================
 
+export type SocialLink = {
+  name: string
+  profileUsername: string
+  url: string
+}
+
 export type Company = {
   id: string
-  name: string
+  brand: string
   website: string
   industry: string
   region: string
-  userId: string
-  createdAt: Timestamp
-  updatedAt: Timestamp
+  social: SocialLink[]
+  user_id: string
+  created_at: Timestamp
+  updated_at: Timestamp
 }
 
 export type CreateCompanyInput = {
-  name: string
+  brand: string
   website: string
   industry: string
   region: string
-  userId: string
+  social: SocialLink[]
+  user_id: string
 }
 
 // ============================================================================
@@ -48,13 +44,14 @@ const COLLECTION = 'companies'
 export async function createCompany(
   input: CreateCompanyInput
 ): Promise<Company> {
-  const docRef = await addDoc(collection(db, COLLECTION), {
+  const db = getAdminDb()
+  const docRef = await db.collection(COLLECTION).add({
     ...input,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   })
 
-  const snapshot = await getDoc(docRef)
+  const snapshot = await docRef.get()
   return { id: docRef.id, ...snapshot.data() } as Company
 }
 
@@ -62,10 +59,10 @@ export async function createCompany(
  * Get company by ID
  */
 export async function getCompanyById(id: string): Promise<Company | null> {
-  const docRef = doc(db, COLLECTION, id)
-  const snapshot = await getDoc(docRef)
+  const db = getAdminDb()
+  const snapshot = await db.collection(COLLECTION).doc(id).get()
 
-  if (!snapshot.exists()) {
+  if (!snapshot.exists) {
     return null
   }
 
@@ -78,8 +75,12 @@ export async function getCompanyById(id: string): Promise<Company | null> {
 export async function getCompanyByUserId(
   userId: string
 ): Promise<Company | null> {
-  const q = query(collection(db, COLLECTION), where('userId', '==', userId))
-  const snapshot = await getDocs(q)
+  const db = getAdminDb()
+  const snapshot = await db
+    .collection(COLLECTION)
+    .where('user_id', '==', userId)
+    .limit(1)
+    .get()
 
   if (snapshot.empty) {
     return null
@@ -96,17 +97,20 @@ export async function updateCompany(
   id: string,
   data: Partial<CreateCompanyInput>
 ): Promise<void> {
-  const docRef = doc(db, COLLECTION, id)
-  await updateDoc(docRef, {
-    ...data,
-    updatedAt: serverTimestamp(),
-  })
+  const db = getAdminDb()
+  await db
+    .collection(COLLECTION)
+    .doc(id)
+    .update({
+      ...data,
+      updated_at: FieldValue.serverTimestamp(),
+    })
 }
 
 /**
  * Delete company
  */
 export async function deleteCompany(id: string): Promise<void> {
-  const docRef = doc(db, COLLECTION, id)
-  await deleteDoc(docRef)
+  const db = getAdminDb()
+  await db.collection(COLLECTION).doc(id).delete()
 }

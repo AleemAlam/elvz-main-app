@@ -159,7 +159,7 @@ export type SocialLink = {
 }
 
 /**
- * Competitor data
+ * Competitor data - enhanced with detailed analysis fields
  */
 export type Competitor = {
   id: string
@@ -168,23 +168,51 @@ export type Competitor = {
   description?: string
   strengths?: string
   weaknesses?: string
-  pricingStrategy?: string
-  marketPosition?: string
+  uniqueSellingPoints?: string
+  pricingStrategy?: 'premium' | 'mid-market' | 'budget' | 'freemium'
+  pricingDetails?: string
+  targetCustomer?: string
+  marketPosition?: 'leader' | 'challenger' | 'niche' | 'emerging'
+  estimatedMarketShare?: string
+  coreProducts?: string
+  keyFeatures?: string
+  technologyStack?: string
   threatLevel?: 'low' | 'medium' | 'high'
+  threatReasoning?: string
+  socialMediaPresence?: string
+  contentStrategy?: string
 }
 
 /**
- * Competitor analysis result from CompetitorFinder agent
+ * SWOT Analysis structure
+ */
+export type SwotAnalysis = {
+  strengths: string
+  weaknesses: string
+  opportunities: string
+  threats: string
+}
+
+/**
+ * Competitor analysis result from CompetitorFinder agent - enhanced
  */
 export type CompetitorAnalysisData = {
   competitors: Omit<Competitor, 'id'>[]
+  // Market analysis
   marketOverview: string
+  marketSize: string
   marketConcentration: string
   competitionType: string
-  opportunities: string
-  threats: string
+  entryBarriers: string
+  industryTrends: string
+  // SWOT for target company
+  swotAnalysis: SwotAnalysis
+  // Strategic recommendations
   positioning: string
+  differentiationOpportunities: string
+  competitiveAdvantages: string
   competitorResponses: string
+  strategicRecommendations: string
 }
 
 /**

@@ -1,22 +1,23 @@
-import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
+import { getServerUser } from '@/lib/server-auth'
+import { getCompanyByUserId } from '@/services/company-service'
 
-export const metadata: Metadata = {
-  title: 'Treasury',
-  description: 'Manage your treasury and credits',
-}
+/**
+ * Treasury index page - redirects to company-specific treasury
+ * If user has no company, redirects to create-profile
+ */
+export default async function TreasuryPage() {
+  const user = await getServerUser()
 
-export default function TreasuryPage() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-white">
-          Treasury
-        </h1>
-        <p className="mt-2 text-gray-400">Manage your credits and payments</p>
-      </div>
-      <div className="rounded-xl border border-gray-800 bg-gray-900 p-6">
-        <p className="text-gray-500">Treasury features coming soon...</p>
-      </div>
-    </div>
-  )
+  if (!user) {
+    redirect('/login')
+  }
+
+  const company = await getCompanyByUserId(user.uid)
+
+  if (company) {
+    redirect(`/treasury/${company.id}`)
+  } else {
+    redirect('/create-profile')
+  }
 }

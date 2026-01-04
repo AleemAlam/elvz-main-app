@@ -201,7 +201,7 @@ export default function CreateProfilePage() {
         competitors: competitors.map(({ id: _competitorId, ...rest }) => rest),
         competitorAnalysis: competitorAnalysis || undefined,
       })
-      router.push(`/elvz/${result.companyId}`)
+      router.push(`/treasury/${result.companyId}`)
     } catch (error) {
       console.error('Failed to save profile:', error)
     }
@@ -249,6 +249,8 @@ export default function CreateProfilePage() {
 
       {currentStep === 2 && (
         <StepCompanyReport
+          brandData={brandData}
+          onBrandDataChange={setBrandData}
           reportContent={reportContent}
           onReportChange={setReportContent}
           onNext={() => setCurrentStep(3)}

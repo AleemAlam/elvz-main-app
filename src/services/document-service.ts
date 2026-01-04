@@ -1,16 +1,5 @@
-import {
-  collection,
-  doc,
-  addDoc,
-  getDoc,
-  getDocs,
-  query,
-  where,
-  serverTimestamp,
-  Timestamp,
-} from 'firebase/firestore'
-import { ref, uploadString, getDownloadURL } from 'firebase/storage'
-import { db, storage } from '@/lib/firebase'
+import { getAdminDb, getAdminStorage } from '@/lib/firebase-admin'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import type { TBrandData } from '@/types'
 
 // ============================================================================
@@ -19,21 +8,21 @@ import type { TBrandData } from '@/types'
 
 export type Document = {
   id: string
-  companyId: string
-  type: 'brand_data' | 'report'
-  storagePath: string
-  storageUrl: string
-  content?: string
-  createdAt: Timestamp
-  updatedAt: Timestamp
+  company_id: string
+  user_id: string
+  raw_data_cloud_id: string | null
+  document_cloud_id: string | null
+  isDeleted: boolean
+  history: string[]
+  created_at: Timestamp
+  updated_at: Timestamp
 }
 
 export type CreateDocumentInput = {
-  companyId: string
-  type: 'brand_data' | 'report'
-  storagePath?: string
-  storageUrl?: string
-  content?: string
+  company_id: string
+  user_id: string
+  raw_data_cloud_id?: string
+  document_cloud_id?: string
 }
 
 // ============================================================================
@@ -41,20 +30,30 @@ export type CreateDocumentInput = {
 // ============================================================================
 
 /**
- * Upload JSON data to Firebase Storage
+ * Upload JSON data to Firebase Storage using Admin SDK
  */
 export async function uploadJsonToStorage(
   path: string,
-  data: TBrandData | Record<string, unknown>
+  data: TBrandData | Record<string, unknown> | string
 ): Promise<{ storagePath: string; storageUrl: string }> {
-  const storageRef = ref(storage, path)
-  const jsonString = JSON.stringify(data, null, 2)
+  const storage = getAdminStorage()
+  const bucket = storage.bucket()
+  const file = bucket.file(path)
 
-  await uploadString(storageRef, jsonString, 'raw', {
+  const content =
+    typeof data === 'string' ? data : JSON.stringify(data, null, 2)
+
+  await file.save(content, {
     contentType: 'application/json',
+    metadata: {
+      cacheControl: 'public, max-age=31536000',
+    },
   })
 
-  const storageUrl = await getDownloadURL(storageRef)
+  // Make the file publicly readable
+  await file.makePublic()
+
+  const storageUrl = `https://storage.googleapis.com/${bucket.name}/${path}`
 
   return { storagePath: path, storageUrl }
 }
@@ -71,13 +70,18 @@ const COLLECTION = 'documents'
 export async function createDocument(
   input: CreateDocumentInput
 ): Promise<Document> {
-  const docRef = await addDoc(collection(db, COLLECTION), {
+  const db = getAdminDb()
+  const docRef = await db.collection(COLLECTION).add({
     ...input,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    raw_data_cloud_id: input.raw_data_cloud_id || null,
+    document_cloud_id: input.document_cloud_id || null,
+    isDeleted: false,
+    history: [],
+    created_at: FieldValue.serverTimestamp(),
+    updated_at: FieldValue.serverTimestamp(),
   })
 
-  const snapshot = await getDoc(docRef)
+  const snapshot = await docRef.get()
   return { id: docRef.id, ...snapshot.data() } as Document
 }
 
@@ -85,10 +89,10 @@ export async function createDocument(
  * Get document by ID
  */
 export async function getDocumentById(id: string): Promise<Document | null> {
-  const docRef = doc(db, COLLECTION, id)
-  const snapshot = await getDoc(docRef)
+  const db = getAdminDb()
+  const snapshot = await db.collection(COLLECTION).doc(id).get()
 
-  if (!snapshot.exists()) {
+  if (!snapshot.exists) {
     return null
   }
 
@@ -101,45 +105,121 @@ export async function getDocumentById(id: string): Promise<Document | null> {
 export async function getDocumentsByCompanyId(
   companyId: string
 ): Promise<Document[]> {
-  const q = query(
-    collection(db, COLLECTION),
-    where('companyId', '==', companyId)
-  )
-  const snapshot = await getDocs(q)
+  const db = getAdminDb()
+  const snapshot = await db
+    .collection(COLLECTION)
+    .where('company_id', '==', companyId)
+    .where('isDeleted', '==', false)
+    .get()
 
   return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as Document)
 }
 
 /**
- * Create brand data document with storage upload
+ * Create document with brand data and report uploaded to storage
  */
-export async function createBrandDataDocument(
+export async function createCompanyDocument(
   companyId: string,
-  brandData: TBrandData | Record<string, unknown>
+  userId: string,
+  brandData: TBrandData | Record<string, unknown>,
+  reportContent: string
 ): Promise<Document> {
-  // Upload to storage
-  const storagePath = `companies/${companyId}/brand_data.json`
-  const { storageUrl } = await uploadJsonToStorage(storagePath, brandData)
+  const timestamp = Date.now()
+
+  // Upload raw brand data to storage
+  const rawDataPath = `raw_data/${companyId}_brand_data_${timestamp}.json`
+  const { storagePath: rawDataCloudId } = await uploadJsonToStorage(
+    rawDataPath,
+    brandData
+  )
+
+  // Upload report document to storage
+  const reportPath = `documents/${companyId}_report_${timestamp}.json`
+  const reportData = {
+    content: reportContent,
+    brandData,
+    createdAt: new Date().toISOString(),
+  }
+  const { storagePath: documentCloudId } = await uploadJsonToStorage(
+    reportPath,
+    reportData
+  )
 
   // Create document record
   return createDocument({
-    companyId,
-    type: 'brand_data',
-    storagePath,
-    storageUrl,
+    company_id: companyId,
+    user_id: userId,
+    raw_data_cloud_id: rawDataCloudId,
+    document_cloud_id: documentCloudId,
   })
 }
 
 /**
- * Create report document
+ * Update document with new version (adds old to history)
  */
-export async function createReportDocument(
+export async function updateDocumentVersion(
+  documentId: string,
   companyId: string,
+  userId: string,
+  brandData: TBrandData | Record<string, unknown>,
   reportContent: string
 ): Promise<Document> {
-  return createDocument({
-    companyId,
-    type: 'report',
+  const db = getAdminDb()
+  const existingDoc = await getDocumentById(documentId)
+
+  if (!existingDoc) {
+    throw new Error('Document not found')
+  }
+
+  const timestamp = Date.now()
+
+  // Upload new versions
+  const rawDataPath = `raw_data/${companyId}_brand_data_${timestamp}.json`
+  const { storagePath: rawDataCloudId } = await uploadJsonToStorage(
+    rawDataPath,
+    brandData
+  )
+
+  const reportPath = `documents/${companyId}_report_${timestamp}.json`
+  const reportData = {
     content: reportContent,
+    brandData,
+    createdAt: new Date().toISOString(),
+  }
+  const { storagePath: documentCloudId } = await uploadJsonToStorage(
+    reportPath,
+    reportData
+  )
+
+  // Add old paths to history
+  const history = [...existingDoc.history]
+  if (existingDoc.raw_data_cloud_id) {
+    history.push(existingDoc.raw_data_cloud_id)
+  }
+  if (existingDoc.document_cloud_id) {
+    history.push(existingDoc.document_cloud_id)
+  }
+
+  // Update document
+  await db.collection(COLLECTION).doc(documentId).update({
+    raw_data_cloud_id: rawDataCloudId,
+    document_cloud_id: documentCloudId,
+    user_id: userId,
+    history,
+    updated_at: FieldValue.serverTimestamp(),
+  })
+
+  const snapshot = await db.collection(COLLECTION).doc(documentId).get()
+  return { id: documentId, ...snapshot.data() } as Document
+}
+
+/**
+ * Soft delete document
+ */
+export async function deleteDocument(id: string): Promise<void> {
+  const db = getAdminDb()
+  await db.collection(COLLECTION).doc(id).update({
+    isDeleted: true,
+    updated_at: FieldValue.serverTimestamp(),
   })
 }
