@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Instagram, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { buildFacebookOAuthUrl } from '@/services/meta-service'
 
 type ConnectInstagramButtonProps = {
   variant?: 'default' | 'outline'
@@ -19,25 +20,20 @@ export function ConnectInstagramButton({
   const handleConnect = () => {
     setIsLoading(true)
 
-    // Generate a random state string for security (CSRF protection)
-    const state = Math.random().toString(36).substring(7)
-    localStorage.setItem('oauth_state', state)
+    try {
+      // Generate a random state string for security (CSRF protection)
+      const state = Math.random().toString(36).substring(7)
+      localStorage.setItem('oauth_state', state)
 
-    const clientId = process.env.NEXT_PUBLIC_FB_CLIENT_ID
-    const redirectUri = process.env.NEXT_PUBLIC_FB_REDIRECT_URI
-    const configId = process.env.NEXT_PUBLIC_FB_CONFIG_ID
+      // Use the Meta service to build the OAuth URL
+      const authUrl = buildFacebookOAuthUrl(state)
 
-    if (!clientId || !redirectUri || !configId) {
-      console.error('Missing Facebook OAuth environment variables')
+      // Redirect to Facebook OAuth
+      window.location.href = authUrl
+    } catch (error) {
+      console.error('Failed to initiate OAuth:', error)
       setIsLoading(false)
-      return
     }
-
-    // Construct the "Login for Business" URL
-    const authUrl = `https://www.facebook.com/v22.0/dialog/oauth?client_id=${clientId}&redirect_uri=${redirectUri}&state=${state}&config_id=${configId}&response_type=code&override_default_response_type=true`
-
-    // Redirect to Facebook OAuth
-    window.location.href = authUrl
   }
 
   if (variant === 'outline') {

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ConnectedInstagramCard } from './ConnectedInstagramCard'
 import { ConnectInstagramButton } from './ConnectInstagramButton'
+import { WelcomeMessageSettings } from './WelcomeMessageSettings'
 
 type InstagramConnection = {
   id: string
@@ -57,16 +58,21 @@ export function AccountsTab() {
       <h3 className="text-lg font-medium text-white">Connected Accounts</h3>
 
       {hasConnections ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {connections.map((connection) => (
-            <ConnectedInstagramCard
-              key={connection.id}
-              id={connection.id}
-              username={connection.instagram_username}
-              pageName={connection.page_name}
-              profilePicUrl={connection.profile_picture_url}
-              onDisconnect={() => refetch()}
-            />
+            <div key={connection.id} className="space-y-2">
+              <ConnectedInstagramCard
+                id={connection.id}
+                username={connection.instagram_username}
+                pageName={connection.page_name}
+                profilePicUrl={connection.profile_picture_url}
+                onDisconnect={() => refetch()}
+              />
+              <WelcomeMessageSettings
+                connectionId={connection.id}
+                username={connection.instagram_username}
+              />
+            </div>
           ))}
           {/* Add another account button */}
           <div className="pt-2">
